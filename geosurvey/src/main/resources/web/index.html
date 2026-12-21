@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GeoSurvey</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="bar">
+    <h1>GeoSurvey</h1>
+    <div id="session"></div>
+  </header>
+
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <main id="main">
+    <section id="auth-view" class="card narrow">
+      <h2>Sign in</h2>
+      <form id="login-form">
+        <label for="login-user">Username</label>
+        <input id="login-user" name="username" autocomplete="username" required minlength="3" maxlength="32">
+        <label for="login-pass">Password</label>
+        <input id="login-pass" name="password" type="password" autocomplete="current-password" required>
+        <div class="row">
+          <button type="submit">Sign in</button>
+          <button type="button" id="register-btn" class="secondary">Create viewer account</button>
+        </div>
+      </form>
+      <p class="hint">New accounts can view surveys. An administrator can upgrade you to Surveyor to upload data.</p>
+    </section>
+
+    <div id="app-view" hidden>
+      <aside id="side">
+        <section class="card">
+          <h2>Surveys</h2>
+          <ul id="survey-list" class="plain"></ul>
+          <p id="survey-empty" class="hint" hidden>No surveys yet.</p>
+        </section>
+
+        <section id="upload-section" class="card" hidden>
+          <h2>Upload survey</h2>
+          <form id="upload-form">
+            <label for="up-file">CSV file</label>
+            <input id="up-file" type="file" accept=".csv,text/csv" required>
+            <label for="up-name">Survey name</label>
+            <input id="up-name" maxlength="120" required>
+            <label for="up-project">Project</label>
+            <input id="up-project" maxlength="120" placeholder="Default">
+            <label for="up-epsg">Coordinate system (EPSG)</label>
+            <input id="up-epsg" type="number" list="epsg-list" required inputmode="numeric" placeholder="e.g. 32737">
+            <datalist id="epsg-list">
+              <option value="32636">WGS 84 / UTM 36N</option>
+              <option value="32637">WGS 84 / UTM 37N</option>
+              <option value="32736">WGS 84 / UTM 36S</option>
+              <option value="32737">WGS 84 / UTM 37S</option>
+            </datalist>
+            <p class="hint">Must be WGS 84 UTM. Data in Arc 1960 must be converted first, or it will plot about 200 m off.</p>
+            <label for="up-rules">Feature rules (optional)</label>
+            <input id="up-rules" placeholder="POND:POLYGON,PIPE:LINE">
+            <button type="submit">Upload</button>
+          </form>
+        </section>
+
+        <section id="detail" class="card" hidden></section>
+
+        <section id="admin-section" class="card" hidden>
+          <h2>Users</h2>
+          <ul id="user-list" class="plain"></ul>
+        </section>
+      </aside>
+
+      <div id="map" aria-label="Survey map"></div>
+    </div>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
