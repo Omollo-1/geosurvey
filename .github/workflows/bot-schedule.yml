@@ -15,7 +15,7 @@ jobs:
   run:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Weekly report
         if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 5 * * 1'
         run: python3 .github/bot/bot.py digest
