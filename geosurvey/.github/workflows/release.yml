@@ -1,0 +1,30 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: geosurvey/pom.xml
+      - name: Test and package
+        run: mvn -B verify
+        working-directory: geosurvey
+      - name: Zip the app with its libraries
+        run: zip -r "../../geosurvey-$GITHUB_REF_NAME.zip" geosurvey.jar lib
+        working-directory: geosurvey/target
+      - name: Publish release
+        run: gh release create "$GITHUB_REF_NAME" "geosurvey-$GITHUB_REF_NAME.zip" --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}

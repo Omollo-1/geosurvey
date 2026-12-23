@@ -1,0 +1,74 @@
+name: Survey data check
+
+on:
+  pull_request:
+    paths:
+      - "geosurvey/sample-data/**.csv"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: geosurvey/pom.xml
+      - name: Build the validator
+        run: mvn -B -q compile
+        working-directory: geosurvey
+
+      - name: Validate changed CSV files
+        run: |
+          report="$RUNNER_TEMP/report.md"
+          echo "## Survey data check" > "$report"
+          failed=0
+
+          while IFS= read -r -d '' file; do
+            input="$file"
+            # Headerless files (first line starts with a number) get a header on a temporary copy
+            if head -n 1 "$file" | grep -qE '^[0-9]'; then
+              input="$RUNNER_TEMP/with-header.csv"
+              { echo "Point,Northing,Easting,Elevation,Code"; cat "$file"; } > "$input"
+            fi
+
+            if output=$(java -cp geosurvey/target/classes ke.geosurvey.Cli "$input" 2>&1); then
+              status="PASS"
+              # Elevation outliers can be real slopes, so they ask for review instead of blocking
+              if grep -q '\[ERROR\].*ELEVATION_OUTLIER' <<< "$output"; then status="REVIEW"; fi
+              if grep '\[ERROR\]' <<< "$output" | grep -qv ELEVATION_OUTLIER; then status="FAIL"; fi
+              if grep -qE 'rejected: [1-9]' <<< "$output"; then status="FAIL"; fi
+            else
+              status="FAIL"
+            fi
+            if [ "$status" = "FAIL" ]; then failed=1; fi
+
+            # Errors go first so they are never cut off in a long report
+            {
+              printf '\n### %s: `%s`\n\n```\n' "$status" "$file"
+              grep -E '^Rows:|^Validation issues:|rejected: |\[ERROR\]|^  line ' <<< "$output" | head -n 40
+              printf 'Warnings: %s\n```\n' "$(grep -c '\[WARNING\]' <<< "$output")"
+              if [ "$status" = "FAIL" ]; then echo "Fix the errors above before merging."; fi
+              if [ "$status" = "REVIEW" ]; then echo "Check the flagged elevations against field notes."; fi
+            } >> "$report"
+          done < <(git diff -z --name-only --diff-filter=AMR HEAD^1 HEAD -- 'geosurvey/sample-data/*.csv')
+
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          exit $failed
+
+      - name: Comment on the pull request
+        # Pull requests from forks get a read-only token, so they see the job summary only
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          export REPORT_FILE="$RUNNER_TEMP/report.md"
+          if [ -f "$REPORT_FILE" ]; then python3 .github/bot/bot.py report; fi
