@@ -1,5 +1,7 @@
 # GeoSurvey Platform
 
+> **North star:** A surveyor uploads a raw RTK file and gets a checked DXF plan and QA report in under five minutes.
+
 A Java 21 backend and web app for field survey data. Upload an RTK GNSS CSV, and GeoSurvey
 parses it, flags bad points, builds features (polygons, lines, points), measures them,
 computes cut/fill volumes, shows everything on a map, and exports CSV and a printable report.
@@ -42,21 +44,23 @@ Command line only (no server): `java -cp target/classes ke.geosurvey.Cli sample-
 
 ## Your data
 
-CSV with a header row. Column names are matched flexibly (`E/Easting/X`, `N/Northing/Y`,
-`Z/Elevation/Height`, `Point/ID/Name`, `Code/Desc`, `Fix/Quality`, `HRMS/Precision`);
+Survey CSV can include a header row. Column names are matched flexibly (`E/Easting/X`, `N/Northing/Y`,
+`Z/Elevation/Height`, `Point/ID/Name`, `Code/Desc`, `Fix/Quality`, `HRMS/Precision`).
+When both `Code` and `Description` columns are present, `Code` takes precedence;
 id, easting, northing and elevation are required. Quoted fields and Excel's UTF-8 BOM work.
 
 The bundled datasets are `sample-data/MARIKI_labelled.csv` and `sample-data/NJENGU.csv`.
-NJENGU is headerless; for import, prepend `Point,Northing,Easting,Elevation,Code` to a
-working copy and keep the original unchanged. Both files are confirmed as WGS 84 / UTM zone 37S
-(EPSG:32737). The earlier `sample_survey.csv` demo has been removed.
+NJENGU's headerless format is detected directly (`Point,Northing,Easting,Elevation,Code`
+column order). Both files are confirmed as WGS 84 / UTM zone 37S (EPSG:32737). The earlier
+`sample_survey.csv` demo has been removed.
 
 **Coordinates must be WGS 84 UTM** (EPSG 32636, 32637, 32736, 32737 for Kenya). Arc 1960
 data (EPSG 21035-21037...) is rejected rather than guessed at: it needs a datum
 transformation first, otherwise it plots about 200 m off.
 
 Feature codes decide geometry: `POND, RESERVOIR, BOUNDARY, PLOT, BUILDING` are polygons;
-`PIPE, PIPELINE, ROAD, EMB, EMBANKMENT, SPILL, FENCE` are lines; anything else is points.
+`PIPE, PIPELINE, PROPOSED PIPELINE, ROAD, EMB, EMBANKMENT, EMBANKMENT ROAD, SPILL,
+FENCE, WATERLINE, WATER LINE, WATER LINE/PAPYRUS` are lines; anything else is points.
 Override per survey with `rules=POND:POLYGON,TANK:POINT`. Vertex order is survey order.
 
 A point with an ERROR (duplicate id, hrms above 5 cm, impossible elevation, or an elevation

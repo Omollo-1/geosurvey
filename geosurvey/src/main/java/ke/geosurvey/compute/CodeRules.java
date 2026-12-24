@@ -23,10 +23,15 @@ public final class CodeRules {
             Map.entry("BUILDING", GeometryType.POLYGON),
             Map.entry("PIPE", GeometryType.LINE),
             Map.entry("PIPELINE", GeometryType.LINE),
+            Map.entry("PROPOSED PIPELINE", GeometryType.LINE),
             Map.entry("ROAD", GeometryType.LINE),
             Map.entry("EMB", GeometryType.LINE),
             Map.entry("EMBANKMENT", GeometryType.LINE),
+            Map.entry("EMBANKMENT ROAD", GeometryType.LINE),
             Map.entry("SPILL", GeometryType.LINE),
+            Map.entry("WATERLINE", GeometryType.LINE),
+            Map.entry("WATER LINE", GeometryType.LINE),
+            Map.entry("WATER LINE/PAPYRUS", GeometryType.LINE),
             Map.entry("FENCE", GeometryType.LINE));
 
     private final Map<String, GeometryType> overrides;
