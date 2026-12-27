@@ -1,6 +1,6 @@
 # GeoSurvey Platform
 
-> **North star:** A surveyor uploads a raw RTK file and gets a checked DXF plan and QA report in under five minutes.
+> **North star (target):** A surveyor uploads a raw RTK file and gets a checked DXF plan and QA report in under five minutes. *(DXF export is not implemented yet; see [Known limits](#known-limits).)*
 
 A Java 21 backend and web app for field survey data. Upload an RTK GNSS CSV, and GeoSurvey
 parses it, flags bad points, builds features (polygons, lines, points), measures them,
@@ -23,7 +23,7 @@ With no database configured it uses in-memory storage (data is lost on restart).
 For PostgreSQL:
 
 ```bash
-cp .env.example .env        # set the three secrets
+cp .env.example .env        # set DB_PASSWORD, GEOSURVEY_JWT_SECRET, GEOSURVEY_ADMIN_PASSWORD
 docker compose up --build   # app on :8080, database not exposed
 ```
 
@@ -36,8 +36,8 @@ Command line only (no server): `java -cp target/classes ke.geosurvey.Cli sample-
 | `GEOSURVEY_PORT` / `GEOSURVEY_HOST` | 8080 / 0.0.0.0 | where to listen |
 | `GEOSURVEY_JWT_SECRET` | random per start | 32+ chars; set it or every restart logs everyone out |
 | `GEOSURVEY_ADMIN_USER` / `_PASSWORD` | admin / generated and logged once | first admin account |
-| `GEOSURVEY_DB_URL`, `_DB_USER`, `_DB_PASSWORD` | unset = memory | `jdbc:postgresql://host:5432/db` |
-| `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` | local PostgreSQL admin settings | used only during local database setup; keep in ignored `.env` |
+| `GEOSURVEY_DB_URL`, `_DB_USER`, `_DB_PASSWORD` | unset = memory | `jdbc:postgresql://host:5432/db` (set for local PostgreSQL outside Docker) |
+| `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` | local PostgreSQL admin settings | used only during local database setup outside Docker; keep real values only in ignored `.env` |
 | `GEOSURVEY_MAX_UPLOAD_MB` | 100 | CSV upload limit |
 | `GEOSURVEY_TOKEN_HOURS` | 8 | login lifetime |
 | `GEOSURVEY_PBKDF2_ITERATIONS` | 210000 | password hashing cost |
@@ -52,13 +52,15 @@ id, easting, northing and elevation are required. Quoted fields and Excel's UTF-
 The bundled datasets are `sample-data/MARIKI_labelled.csv` and `sample-data/NJENGU.csv`.
 NJENGU's headerless format is detected directly (`Point,Northing,Easting,Elevation,Code`
 column order). Both files are confirmed as WGS 84 / UTM zone 37S (EPSG:32737). The earlier
-`sample_survey.csv` demo has been removed.
+`sample_survey.csv` demo has been removed. **Known data caveat:** all 887 rows in the bundled
+`NJENGU.csv` currently share the same northing (`9959032.699`, 885 unique eastings), so the
+imported survey renders as a nearly 1D east–west line until corrected source coordinates are supplied.
 
 **Coordinates must be WGS 84 UTM** (EPSG 32636, 32637, 32736, 32737 for Kenya). Arc 1960
 data (EPSG 21035-21037...) is rejected rather than guessed at: it needs a datum
 transformation first, otherwise it plots about 200 m off.
 
-Feature codes decide geometry: `POND, RESERVOIR, BOUNDARY, PLOT, BUILDING` are polygons;
+Feature codes decide geometry: `POND, FISH POND, RESERVOIR, BOUNDARY, PLOT, BUILDING` are polygons;
 `PIPE, PIPELINE, PROPOSED PIPELINE, ROAD, EMB, EMBANKMENT, EMBANKMENT ROAD, SPILL,
 FENCE, WATERLINE, WATER LINE, WATER LINE/PAPYRUS` are lines; anything else is points.
 Override per survey with `rules=POND:POLYGON,TANK:POINT`. Vertex order is survey order.
@@ -130,11 +132,12 @@ log lines; CSP, `nosniff`, `X-Frame-Options`, `no-store` on responses.
 
 ## Testing and verification
 
-The Maven unit and end-to-end suite contains 145 tests. The latest `mvn test` and
-`mvn -B clean verify` runs passed. The packaged application was also smoke-tested in a real browser.
-The PostgreSQL integration test, Docker Compose stack, and full GitHub Actions workflow still
-require a machine with Docker available. See the [validation report](docs/VALIDATION_REPORT.md)
-for exact results and remaining checks.
+The Maven unit and end-to-end suite contains 145+ tests. The latest `mvn test` and
+`mvn -B clean verify` runs passed, and the PostgreSQL integration test
+(`JdbcSurveyRepositoryIT`, 7 tests) passed against PostgreSQL 18. The packaged application
+was also smoke-tested in a real browser. The Docker Compose stack and full GitHub Actions
+workflow still require a machine with Docker available. See the
+[validation report](docs/VALIDATION_REPORT.md) for exact results and remaining checks.
 
 ## Known limits
 

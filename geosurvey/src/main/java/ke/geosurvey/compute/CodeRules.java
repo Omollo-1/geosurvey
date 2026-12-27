@@ -17,6 +17,7 @@ public final class CodeRules {
 
     private static final Map<String, GeometryType> DEFAULTS = Map.ofEntries(
             Map.entry("POND", GeometryType.POLYGON),
+            Map.entry("FISH POND", GeometryType.POLYGON),
             Map.entry("RESERVOIR", GeometryType.POLYGON),
             Map.entry("BOUNDARY", GeometryType.POLYGON),
             Map.entry("PLOT", GeometryType.POLYGON),

@@ -40,6 +40,20 @@ class FeatureBuilderTest {
     }
 
     @Test
+    void fishPondDefaultsToPolygon() {
+        List<SurveyPoint> pts = List.of(
+                pt("1", "FISH POND", 0, 0),
+                pt("2", "FISH POND", 10, 0),
+                pt("3", "FISH POND", 10, 10));
+
+        List<Feature> features = FeatureBuilder.build(pts, CodeRules.defaults());
+
+        assertEquals(1, features.size());
+        assertEquals(GeometryType.POLYGON, features.getFirst().type());
+        assertEquals("FISH POND", features.getFirst().code());
+    }
+
+    @Test
     void marikiRoadWaterAndPipelineCodesBuildOrderedLines() throws IOException {
         var parsed = new SurveyCsvParser().parse(Path.of("sample-data", "MARIKI_labelled.csv"));
         assertTrue(parsed.rejected().isEmpty());
