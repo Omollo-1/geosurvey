@@ -38,7 +38,7 @@ def build(name, event):
     elif name in ("issue_comment", "pull_request_review_comment"):
         kind, state = "Comment", "added"
         text, url = event["comment"].get("body"), event["comment"]["html_url"]
-    elif name in ("issues", "pull_request_target"):
+    elif name in ("issues", "pull_request"):
         kind = "Issue" if name == "issues" else "Pull request"
         state = "merged" if action == "closed" and item.get("merged") else action
         text, url = item.get("body"), item["html_url"]
@@ -109,7 +109,7 @@ def main(env=os.environ):
     if mail:
         try:
             send(*mail, env)
-        except smtplib.SMTPException as exc:
+        except (smtplib.SMTPException, OSError) as exc:  # OSError: timeout, DNS, TLS
             host = _clean_secret(env.get("SMTP_HOST")) or "smtp.gmail.com"
             port = _clean_secret(env.get("SMTP_PORT")) or "465"
             print(f"::error::Email delivery failed via {host}:{port} ({type(exc).__name__}: {exc}). "

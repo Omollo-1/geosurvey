@@ -7,6 +7,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from typing import Any
 
 TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}
 STALE_DAYS, CLOSE_DAYS = 30, 14
@@ -50,7 +51,8 @@ class GitHub:
     def __init__(self, repo, token):
         self.base, self.token = f"https://api.github.com/repos/{repo}", token
 
-    def call(self, method, path, data=None, ok=()):
+    def call(self, method, path, data=None, ok=()) -> Any:
+        """Return the decoded JSON, or None for an empty body or a status listed in `ok`."""
         req = urllib.request.Request(
             self.base + path, method=method, data=json.dumps(data).encode() if data is not None else None,
             headers={"Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json"})
@@ -66,7 +68,7 @@ class GitHub:
     def pages(self, path):
         sep, page = "&" if "?" in path else "?", 1
         while True:
-            batch = self.call("GET", f"{path}{sep}per_page=100&page={page}")
+            batch = self.call("GET", f"{path}{sep}per_page=100&page={page}") or []
             yield from batch
             if len(batch) < 100:
                 return
@@ -93,10 +95,19 @@ def upsert(gh, number, key, body):
     marker = f"<!-- geosurvey-bot:{key} -->"
     text = f"{marker}\n{body}"[:65000]
     for c in gh.pages(f"/issues/{number}/comments"):
-        if c["user"]["type"] == "Bot" and c["body"].startswith(marker):
+        author = c.get("user") or {}  # null when the account was deleted
+        if author.get("type") == "Bot" and (c.get("body") or "").startswith(marker):
             gh.call("PATCH", f"/issues/comments/{c['id']}", {"body": text})
             return
     comment(gh, number, text)
+
+
+def job_summary(text):
+    """Show text on the workflow run page. Does nothing outside GitHub Actions."""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(text + "\n")
 
 
 def triage(gh, event):
@@ -151,10 +162,6 @@ def pr(gh, event):
     tree = gh.call("GET", f"/git/trees/{pull['head']['sha']}?recursive=1", ok=(404,)) or {}
     sizes = {t["path"]: t.get("size", 0) for t in tree.get("tree", [])}
     labels, blockers, warnings = inspect_pr(files, sizes)
-    for old in pull.get("labels", []):
-        if old["name"].startswith("size: ") and old["name"] not in labels:
-            remove_label(gh, number, old["name"])
-    add_labels(gh, number, labels)
     lines = ["## Pull request check"]
     if blockers:
         lines += ["", "**Must fix:**", *[f"- {b}" for b in blockers], "",
@@ -163,7 +170,19 @@ def pr(gh, event):
         lines += ["", "**Please look at:**", *[f"- {w}" for w in warnings]]
     if not blockers and not warnings:
         lines += ["", "No problems found."]
-    upsert(gh, number, "pr", "\n".join(lines))
+    text = "\n".join(lines)
+    job_summary(text)
+    try:
+        for old in pull.get("labels", []):
+            if old["name"].startswith("size: ") and old["name"] not in labels:
+                remove_label(gh, number, old["name"])
+        add_labels(gh, number, labels)
+        upsert(gh, number, "pr", text)
+    except urllib.error.HTTPError as err:
+        if err.code != 403:
+            raise
+        # Pull requests from forks get a read-only token. The check result still counts.
+        print("::warning::No permission to label or comment here. See the job summary for the result.")
     return 1 if blockers else 0
 
 
@@ -208,7 +227,7 @@ def age_days(stamp, now):
     return (now - dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))).days
 
 
-def stale(gh, event, now=None):
+def stale(gh, _event, now=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     for item in list(gh.pages("/issues?state=open")):
         names = {l["name"] for l in item["labels"]}
@@ -224,7 +243,7 @@ def stale(gh, event, now=None):
                                         f"or it will close in {CLOSE_DAYS} days.")
 
 
-def digest(gh, event, now=None):
+def digest(gh, _event, now=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     items = list(gh.pages("/issues?state=open"))
     report = [i for i in items if any(l["name"] == "digest" for l in i["labels"])]
@@ -254,8 +273,21 @@ def report(gh, event):
 
 JOBS = {"triage": triage, "pr": pr, "command": command, "stale": stale, "digest": digest, "report": report}
 
-if __name__ == "__main__":
-    with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as fh:
+
+def main(argv, env=os.environ):
+    if len(argv) != 1 or argv[0] not in JOBS:
+        print(f"Usage: python3 bot.py <{'|'.join(JOBS)}>", file=sys.stderr)
+        return 2
+    missing = [k for k in ("GITHUB_EVENT_PATH", "GITHUB_REPOSITORY", "GITHUB_TOKEN") if not env.get(k)]
+    if missing:
+        print(f"Missing environment variables: {', '.join(missing)}. GitHub Actions sets these; "
+              "to test locally run: python3 -m unittest discover -s .github/bot", file=sys.stderr)
+        return 2
+    with open(env["GITHUB_EVENT_PATH"], encoding="utf-8") as fh:
         payload = json.load(fh)
-    client = GitHub(os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_TOKEN"])
-    sys.exit(JOBS[sys.argv[1]](client, payload) or 0)
+    client = GitHub(env["GITHUB_REPOSITORY"], env["GITHUB_TOKEN"])
+    return JOBS[argv[0]](client, payload) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

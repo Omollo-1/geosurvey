@@ -1,9 +1,10 @@
 name: Bot - pull request check
 
-# pull_request_target lets the bot comment on forks. It checks out the BASE branch only
-# and reads the pull request through the API. Never add a checkout of the PR code here.
+# GitHub blocks pull_request_target in public repositories by default, so this uses pull_request.
+# Pull requests from forks get a read-only token: the result is then in the job summary only.
+# The bot runs from the BASE commit, so a pull request cannot change its own check.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -14,8 +15,11 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
       - run: python3 .github/bot/bot.py pr
         env:
           GITHUB_TOKEN: ${{ github.token }}

@@ -26,7 +26,7 @@ class NotifyTest(unittest.TestCase):
         review = {"state": "changes_requested", "body": "Please fix", "html_url": "r"}
         self.assertIn("changes requested", notify.build("pull_request_review",
                                                         {"pull_request": pull, "review": review})[0])
-        self.assertIn("merged", notify.build("pull_request_target",
+        self.assertIn("merged", notify.build("pull_request",
                                              {"action": "closed", "pull_request": pull})[0])
 
     def test_send_uses_secrets_and_flattens_subject(self):
@@ -81,6 +81,11 @@ class NotifyTest(unittest.TestCase):
         ok_smtp.send_message.assert_called_once()
 
     def test_main_prints_clear_error_without_secret(self):
+        for failure in (smtplib.SMTPServerDisconnected("Connection unexpectedly closed"), TimeoutError("timed out")):
+            with self.subTest(type(failure).__name__):
+                self.check_clear_error(failure)
+
+    def check_clear_error(self, failure):
         issue = {"number": 1, "title": "T", "html_url": "u", "body": "b"}
         with tempfile.TemporaryDirectory() as directory:
             event_path = Path(directory) / "event.json"
@@ -89,8 +94,7 @@ class NotifyTest(unittest.TestCase):
                    "GITHUB_REPOSITORY": "o/r", "GITHUB_EVENT_NAME": "issues",
                    "GITHUB_EVENT_PATH": str(event_path)}
             with mock.patch("smtplib.SMTP_SSL") as server, mock.patch("builtins.print") as printer:
-                server.return_value.__enter__.return_value.login.side_effect = (
-                    smtplib.SMTPServerDisconnected("Connection unexpectedly closed"))
+                server.return_value.__enter__.return_value.login.side_effect = failure
                 with self.assertRaises(SystemExit) as ctx:
                     notify.main(env)
         self.assertEqual(ctx.exception.code, 1)
