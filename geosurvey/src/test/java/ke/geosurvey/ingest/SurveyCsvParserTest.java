@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -41,6 +42,28 @@ class SurveyCsvParserTest {
         assertEquals(1500.5, r.points().getFirst().elevation(), 1e-9);
         assertEquals(FixQuality.UNKNOWN, r.points().getFirst().fix());
         assertTrue(Double.isNaN(r.points().getFirst().hrms()));
+    }
+
+    @Test
+    void explicitCodeColumnTakesPrecedenceOverDescription() throws IOException {
+        String csv = """
+                Point_ID,Northing,Easting,Elevation,Description,Code
+                1,9959032.699,293743.714,1294.088,RD,ROAD
+                """;
+
+        ParseResult result = parser.parse(new StringReader(csv));
+
+        assertEquals("ROAD", result.points().getFirst().code());
+    }
+
+    @Test
+    void njenguHeaderlessRowsMapNorthingAndEastingCorrectly() throws IOException {
+        ParseResult result = parser.parse(Path.of("sample-data", "NJENGU.csv"));
+
+        assertEquals(887, result.points().size());
+        assertTrue(result.rejected().isEmpty());
+        assertEquals(268919.76, result.points().getFirst().easting(), 1e-6);
+        assertEquals(9959032.699, result.points().getFirst().northing(), 1e-6);
     }
 
     @Test

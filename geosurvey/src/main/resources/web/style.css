@@ -86,3 +86,14 @@ td.n { text-align: right; font-variant-numeric: tabular-nums; }
 output { display: block; margin-top: .6rem; padding: .5rem; background: #ecfdf5; border: 1px solid var(--ok); border-radius: .4rem; white-space: pre-line; }
 
 .leaflet-popup-content { font-size: 1rem; }
+.leaflet-tooltip.survey-feature-label {
+  background: rgba(255, 255, 255, .92);
+  border: 1px solid #111827;
+  border-radius: .2rem;
+  color: #111827;
+  font-size: .75rem;
+  font-weight: 700;
+  padding: .1rem .3rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+}
+.leaflet-tooltip.survey-feature-label::before { display: none; }

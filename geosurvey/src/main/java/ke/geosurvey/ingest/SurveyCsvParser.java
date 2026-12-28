@@ -84,9 +84,15 @@ public final class SurveyCsvParser {
         if (headerLine.startsWith("\uFEFF")) {
             headerLine = headerLine.substring(1); // Excel "CSV UTF-8" byte-order mark
         }
-        Map<String, Integer> columns = mapHeader(headerLine);
+        boolean headerlessNjengu = isHeaderlessNjengu(headerLine);
+        Map<String, Integer> columns = headerlessNjengu
+                ? Map.of("id", 0, "northing", 1, "easting", 2, "elevation", 3, "code", 4)
+                : mapHeader(headerLine);
 
         int lineNo = 1;
+        if (headerlessNjengu) {
+            sink.accept(parseRow(lineNo, headerLine, columns));
+        }
         String line;
         while ((line = br.readLine()) != null) {
             lineNo++;
@@ -102,13 +108,21 @@ public final class SurveyCsvParser {
     private Map<String, Integer> mapHeader(String headerLine) {
         String[] cells = split(headerLine);
         Map<String, Integer> found = new HashMap<>();
+        Integer explicitCode = null;
         for (int i = 0; i < cells.length; i++) {
             String norm = normalise(cells[i]);
             for (var entry : ALIASES.entrySet()) {
                 if (entry.getValue().contains(norm)) {
-                    found.putIfAbsent(entry.getKey(), i);
+                    if (entry.getKey().equals("code") && norm.equals("code")) {
+                        explicitCode = i;
+                    } else {
+                        found.putIfAbsent(entry.getKey(), i);
+                    }
                 }
             }
+        }
+        if (explicitCode != null) {
+            found.put("code", explicitCode);
         }
         for (String req : REQUIRED) {
             if (!found.containsKey(req)) {
@@ -117,6 +131,24 @@ public final class SurveyCsvParser {
             }
         }
         return found;
+    }
+
+    private boolean isHeaderlessNjengu(String firstLine) {
+        String[] cells = split(firstLine);
+        if (cells.length != 5) {
+            return false;
+        }
+        for (int i = 0; i < 4; i++) {
+            try {
+                double value = Double.parseDouble(cells[i].trim());
+                if (!Double.isFinite(value)) {
+                    return false;
+                }
+            } catch (NumberFormatException ex) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private RowResult parseRow(int lineNo, String line, Map<String, Integer> col) {

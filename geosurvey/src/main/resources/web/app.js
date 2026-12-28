@@ -350,13 +350,39 @@ function drawMap(geojson) {
         fillColor: good ? '#1a7f37' : '#d97706', fillOpacity: 0.95,
       });
     },
-    onEachFeature: (f, layer) => layer.bindPopup(popupFor(f.properties)),
+    onEachFeature: (f, layer) => {
+      const p = f.properties;
+      layer.bindPopup(popupFor(p));
+      if (p.layer === 'vertex') return;
+      const shape = p.geometry === 'LINE' || p.geometry === 'POLYGON';
+      const label = p.code || (p.id ? 'Point ' + p.id : 'Feature');
+      layer.bindTooltip(label, {
+        permanent: shape,
+        direction: shape ? 'center' : 'top',
+        className: 'survey-feature-label',
+        opacity: 0.95,
+      });
+    },
   }).addTo(state.map);
 
   if (geojson.bbox) {
     const [w, s, e, n] = geojson.bbox;
-    state.map.fitBounds([[s, w], [n, e]], { padding: [30, 30], maxZoom: 19 });
+    fitSurveyBounds(w, s, e, n);
   }
+}
+
+function fitSurveyBounds(w, s, e, n) {
+  const centerLat = (s + n) / 2;
+  const centerLon = (w + e) / 2;
+  const minSpanMeters = 500;
+  const metersPerDegreeLat = 111320;
+  const metersPerDegreeLon = metersPerDegreeLat * Math.max(Math.cos(centerLat * Math.PI / 180), 0.01);
+  const latSpan = Math.max(n - s, minSpanMeters / metersPerDegreeLat);
+  const lonSpan = Math.max(e - w, minSpanMeters / metersPerDegreeLon);
+  state.map.fitBounds([
+    [centerLat - latSpan / 2, centerLon - lonSpan / 2],
+    [centerLat + latSpan / 2, centerLon + lonSpan / 2],
+  ], { padding: [30, 30], maxZoom: 19 });
 }
 
 function popupFor(p) {

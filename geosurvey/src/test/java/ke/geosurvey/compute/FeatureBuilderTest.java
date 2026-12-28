@@ -4,8 +4,11 @@ import ke.geosurvey.domain.Feature;
 import ke.geosurvey.domain.FixQuality;
 import ke.geosurvey.domain.GeometryType;
 import ke.geosurvey.domain.SurveyPoint;
+import ke.geosurvey.ingest.SurveyCsvParser;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -34,6 +37,28 @@ class FeatureBuilderTest {
         assertEquals(GeometryType.LINE, f.get(1).type());
         assertEquals(GeometryType.POINT, f.get(2).type());
         assertEquals("1", f.get(0).vertices().getFirst().id());
+    }
+
+    @Test
+    void marikiRoadWaterAndPipelineCodesBuildOrderedLines() throws IOException {
+        var parsed = new SurveyCsvParser().parse(Path.of("sample-data", "MARIKI_labelled.csv"));
+        assertTrue(parsed.rejected().isEmpty());
+
+        List<Feature> features = FeatureBuilder.build(parsed.points(), CodeRules.defaults());
+        for (String code : List.of("ROAD", "WATER LINE", "WATER LINE/PAPYRUS",
+                "PROPOSED PIPELINE", "EMBANKMENT ROAD")) {
+            List<String> expectedIds = parsed.points().stream()
+                    .filter(point -> point.code().equals(code))
+                    .map(SurveyPoint::id)
+                    .toList();
+            Feature line = features.stream()
+                    .filter(feature -> feature.code().equals(code))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertEquals(GeometryType.LINE, line.type(), code);
+            assertEquals(expectedIds, line.vertices().stream().map(SurveyPoint::id).toList(), code);
+        }
     }
 
     @Test
