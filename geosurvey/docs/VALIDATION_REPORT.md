@@ -19,20 +19,19 @@ Spring Boot Web starter 4.2.1 is declared in `pom.xml` with `provided` scope, so
 
 The browser check exposed a Content Security Policy omission: the map uses `https://tile.openstreetmap.org`, but the policy only allowed its subdomains. The policy now permits the tile host, and the API test asserts that permission.
 
-## Checks still requiring PostgreSQL credentials, Docker, or GitHub Actions
+## Remaining checks requiring Docker or GitHub Actions
 
 | Check | Result |
 |---|---|
-| `JdbcSurveyRepositoryIT` against PostgreSQL | **Passed.** Ran with `GEOSURVEY_TEST_DB_URL` pointed at the isolated `geosurvey_test` database; it truncates GeoSurvey tables, so it was not run against the imported-data database. |
 | `docker compose up --build` | **Not run successfully.** The command was attempted, but Docker is not installed/available. |
 | Full GitHub Actions workflow | **Not run.** The local Maven verification job passed, but the workflow's PostgreSQL-service and Docker-image jobs require Docker. No remote Actions runs were listed for the repository during this check. |
 
-The integration test truncates GeoSurvey tables; use a scratch database only.
+Note: `JdbcSurveyRepositoryIT` **passed** (7/7) when run locally against the isolated `geosurvey_test` database on PostgreSQL 18. It truncates GeoSurvey tables; use a scratch database only.
 
 ## Local database and dataset follow-up
 
 The PostgreSQL 18 Windows service is running on `127.0.0.1:5432`. The `geosurvey` role and `geosurvey` database were created, and the ignored project `.env` now holds the local connection settings and generated application secrets. The packaged app connected to that database and applied both schema migrations. Fresh installations use standard PostgreSQL numeric coordinate columns and do not require PostGIS. A migration converts coordinates from the earlier PostGIS schema when upgrading an existing database.
 
-Both surveys were imported through the production ingestion service using the user-confirmed WGS 84 / UTM zone 37S (EPSG:32737). MARIKI is `READY` with 591 stored points, 0 rejected rows, and 28 validation issues. NJENGU is `READY` with 887 stored points, 0 rejected rows, and 1,008 validation issues. The original headerless NJENGU CSV was preserved; its working import copy used `Point,Northing,Easting,Elevation,Code`. The import assigned line geometry to clearly linear feature codes and polygon geometry to `FISH POND`; all other unrecognized codes remain points. `sample_survey.csv` has been removed as requested.
+Both surveys were imported through the production ingestion service using the user-confirmed WGS 84 / UTM zone 37S (EPSG:32737). MARIKI is `READY` with 591 stored points, 0 rejected rows, and 28 validation issues. NJENGU is `READY` with 887 stored points, 0 rejected rows, and 1,008 validation issues. The original headerless NJENGU CSV was preserved; its working import copy used `Point,Northing,Easting,Elevation,Code`. The import assigned line geometry to clearly linear feature codes and polygon geometry to `FISH POND` (subsequently added to `CodeRules.DEFAULTS`); all other unrecognized codes remain points. `sample_survey.csv` has been removed as requested.
 
 An independent reverse-geocode check of a representative NJENGU coordinate (`-0.370398, 36.921073`) returned Mweiga Ward, Kieni West, Nyeri, Kenya in OpenStreetMap's Nominatim service. This supports UTM zone 37S and the existing EPSG:32737 assignment; it does not independently establish the source datum, so the CRS was not changed. The exact place name “Njengu” was not independently confirmed. All 887 imported NJENGU records share the same northing, so the feature extent is nearly one-dimensional. The map now pads narrow extents to at least 500 m, fits the selected survey, labels line and polygon features, and shows point labels on hover. Source: [Nominatim reverse lookup](https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=-0.3703983772&lon=36.9210732281).

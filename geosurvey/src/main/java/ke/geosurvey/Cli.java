@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 /**
  * Command line tool: parse, validate and measure a survey CSV without running the server.
  *
- * Usage: java -jar geosurvey.jar ke.geosurvey.Cli survey.csv [POLYGON_CODE] [LINE_CODE]
+ * Usage: java -cp target/classes ke.geosurvey.Cli survey.csv [POLYGON_CODE] [LINE_CODE]
  */
 public final class Cli {
 

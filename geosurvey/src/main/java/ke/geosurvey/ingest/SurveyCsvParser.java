@@ -26,9 +26,8 @@ import java.util.function.Consumer;
  *       (E/Easting/X, N/Northing/Y, Z/Elevation/Height ...), so different
  *       receiver exports work without code changes.</li>
  *   <li>A bad row never aborts the file; it becomes a {@link RowResult.Rejected}.</li>
+ *   <li>Supports RFC 4180 quoted fields (including embedded commas and escaped quotes).</li>
  * </ul>
- *
- * Limitation (phase 1): no quoted fields containing commas.
  */
 public final class SurveyCsvParser {
 
