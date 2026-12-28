@@ -14,5 +14,8 @@
 
 Settings are at the top of `bot.py`. Test with `python3 -m unittest discover -s .github/bot`.
 
+Pull requests from forks get a read-only token and no secrets: their check result appears in
+the job summary instead of a comment, and no email is sent.
+
 Limits: the secret check knows only common key formats. GitHub pauses scheduled
 workflows in public repositories after 60 days without activity.
